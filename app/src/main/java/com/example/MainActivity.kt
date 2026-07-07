@@ -126,6 +126,19 @@ import com.example.ui.NutritionViewModelFactory
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.Switch
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.NotificationsOff
+import android.os.Build
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.foundation.layout.PaddingValues
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -161,6 +174,46 @@ fun MainScreen(viewModel: NutritionViewModel) {
     // Periodically refresh date on resume/recomposition
     LaunchedEffect(Unit) {
         viewModel.refreshDate()
+    }
+
+    if (userProfile == null || userProfile!!.weight <= 0.0) {
+        Scaffold(
+            topBar = {
+                Surface(
+                    color = MaterialTheme.colorScheme.background,
+                    tonalElevation = 0.dp
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 12.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "NutriPlano 🌱",
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontSize = 24.sp
+                        )
+                    }
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.background,
+            contentWindowInsets = WindowInsets.statusBars
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                CalculatorSetupForm(onCalculate = { weight, height, age, gender, activity, goal ->
+                    viewModel.calculateAndSaveProfile(weight, height, age, gender, activity, goal)
+                })
+            }
+        }
+        return
     }
 
     Scaffold(
@@ -307,7 +360,7 @@ fun DiarioTab(
     var showPlateDialog by remember { mutableStateOf(false) }
 
     // Dynamic track of selected substitutions for meal food items
-    val substitutedFoods = remember { mutableStateMapOf<String, FoodOption>() }
+    val substitutedFoods = viewModel.substitutedFoods
 
     // Format Date beautifully: "Segunda, 6 de Julho"
     val formattedDate = remember(todayStr) {
@@ -399,6 +452,88 @@ fun DiarioTab(
         }
 
         item {
+            val context = LocalContext.current
+            var alarmsEnabled by remember { mutableStateOf(MealAlarmScheduler.areAlarmsEnabled(context)) }
+
+            val permissionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission()
+            ) { isGranted ->
+                if (isGranted) {
+                    alarmsEnabled = true
+                    MealAlarmScheduler.setAlarmsEnabled(context, true)
+                } else {
+                    alarmsEnabled = false
+                    MealAlarmScheduler.setAlarmsEnabled(context, false)
+                }
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                ),
+                shape = RoundedCornerShape(24.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(if (alarmsEnabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (alarmsEnabled) Icons.Default.NotificationsActive else Icons.Default.NotificationsOff,
+                                contentDescription = "Alarme",
+                                tint = if (alarmsEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = "Lembrete de Refeições",
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (alarmsEnabled) "Notificar nos horários sugeridos" else "Desativado",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                            )
+                        }
+                    }
+                    Switch(
+                        checked = alarmsEnabled,
+                        onCheckedChange = { checked ->
+                            if (checked) {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    permissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    alarmsEnabled = true
+                                    MealAlarmScheduler.setAlarmsEnabled(context, true)
+                                }
+                            } else {
+                                alarmsEnabled = false
+                                MealAlarmScheduler.setAlarmsEnabled(context, false)
+                            }
+                        }
+                    )
+                }
+            }
+        }
+
+        item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -410,21 +545,62 @@ fun DiarioTab(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
-                Button(
-                    onClick = { showPlateDialog = true },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f),
-                        contentColor = MaterialTheme.colorScheme.secondary
-                    ),
-                    shape = CircleShape
+                
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Restaurant,
-                        contentDescription = "Ver Prato Ideal",
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Prato Ideal", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Button(
+                        onClick = {
+                            substitutedFoods.clear()
+                            DietPlanData.meals.forEach { meal ->
+                                meal.mainOptions.forEach { mainFood ->
+                                    val replacements = meal.replacements[mainFood.name] ?: emptyList()
+                                    if (replacements.isNotEmpty()) {
+                                        val allOptions = listOf(mainFood) + replacements
+                                        val chosen = allOptions.random()
+                                        if (chosen != mainFood) {
+                                            substitutedFoods["${meal.id}_${mainFood.name}"] = chosen
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                            contentColor = MaterialTheme.colorScheme.primary
+                        ),
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.height(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Variar Cardápio",
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Variar Cardápio", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+
+                    Button(
+                        onClick = { showPlateDialog = true },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f),
+                            contentColor = MaterialTheme.colorScheme.secondary
+                        ),
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.height(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Restaurant,
+                            contentDescription = "Ver Prato Ideal",
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Prato Ideal", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
@@ -986,6 +1162,198 @@ fun BulletPoint(text: String, color: Color) {
 }
 
 
+@Composable
+fun WeightProgressChart(logs: List<WeightLog>) {
+    val sortedLogs = remember(logs) { logs.sortedBy { it.weekNumber } }
+    
+    if (sortedLogs.size < 2) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.25f)),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        ) {
+            Row(
+                modifier = Modifier.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Info,
+                    contentDescription = "Dica de Progresso",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = "Registre o peso de pelo menos 2 semanas para visualizar a sua curva de progresso da dieta em um gráfico interativo de evolução!",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        return
+    }
+
+    val weights = sortedLogs.map { it.weight }
+    val minWeight = weights.minOrNull() ?: 0.0
+    val maxWeight = weights.maxOrNull() ?: 100.0
+    val weightRange = (maxWeight - minWeight).coerceAtLeast(1.0)
+    
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val secondaryColor = MaterialTheme.colorScheme.secondary
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(32.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Text(
+                text = "Gráfico de Evolução da Dieta",
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "Acompanhamento semanal de peso e conformidade com o plano",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(160.dp)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val width = size.width
+                    val height = size.height
+                    
+                    val paddingLeft = 30f
+                    val paddingRight = 30f
+                    val paddingTop = 30f
+                    val paddingBottom = 30f
+                    
+                    val chartWidth = width - paddingLeft - paddingRight
+                    val chartHeight = height - paddingTop - paddingBottom
+                    
+                    val pointsCount = sortedLogs.size
+                    val stepX = chartWidth / (pointsCount - 1).coerceAtLeast(1)
+                    
+                    val points = sortedLogs.mapIndexed { index, log ->
+                        val x = paddingLeft + index * stepX
+                        val y = paddingTop + chartHeight - (((log.weight - minWeight) / weightRange) * chartHeight).toFloat()
+                        Pair(x, y)
+                    }
+
+                    // Draw connecting line
+                    val path = Path().apply {
+                        if (points.isNotEmpty()) {
+                            moveTo(points[0].first, points[0].second)
+                            for (i in 1 until points.size) {
+                                lineTo(points[i].first, points[i].second)
+                            }
+                        }
+                    }
+                    
+                    drawPath(
+                        path = path,
+                        color = primaryColor,
+                        style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                    )
+
+                    // Draw dots and accent circles
+                    points.forEachIndexed { index, (x, y) ->
+                        drawCircle(
+                            color = secondaryColor.copy(alpha = 0.3f),
+                            radius = 7.dp.toPx(),
+                            center = androidx.compose.ui.geometry.Offset(x, y)
+                        )
+                        drawCircle(
+                            color = primaryColor,
+                            radius = 4.dp.toPx(),
+                            center = androidx.compose.ui.geometry.Offset(x, y)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Labels under the chart
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                sortedLogs.forEach { log ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "Sem ${log.weekNumber}",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "${log.weight} kg",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 12.dp),
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+
+            // Dynamic Progress Stat Metrics
+            val firstWeight = sortedLogs.first().weight
+            val latestWeight = sortedLogs.last().weight
+            val diff = latestWeight - firstWeight
+            val meanCompliance = sortedLogs.map { it.complianceRate }.average()
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceAround
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "Variação de Peso",
+                        fontSize = 10.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = if (diff > 0) "+${String.format(Locale.US, "%.1f", diff)} kg" else "${String.format(Locale.US, "%.1f", diff)} kg",
+                        fontWeight = FontWeight.Bold,
+                        color = if (diff < 0) Color(0xFF2E7D32) else if (diff > 0) Color(0xFFC62828) else MaterialTheme.colorScheme.onSurface,
+                        fontSize = 14.sp
+                    )
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "Adesão Média",
+                        fontSize = 10.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "${meanCompliance.toInt()}%",
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = 14.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+
 // --- MACROS & PROGRESSO TAB ---
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1119,6 +1487,10 @@ fun MacrosTab(
                         }
                     }
                 }
+            }
+
+            item {
+                WeightProgressChart(logs = weightLogs)
             }
 
             // Automatic Suggested Adjustments Banner (INTEGRATED SMART ALGORITHM)

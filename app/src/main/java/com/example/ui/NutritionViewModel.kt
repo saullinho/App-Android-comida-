@@ -7,6 +7,8 @@ import com.example.data.database.MealCheck
 import com.example.data.database.UserProfile
 import com.example.data.database.WeightLog
 import com.example.data.repository.NutritionRepository
+import com.example.data.FoodOption
+import androidx.compose.runtime.mutableStateMapOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +26,8 @@ sealed interface AdjustmentResult {
 }
 
 class NutritionViewModel(private val repository: NutritionRepository) : ViewModel() {
+
+    val substitutedFoods = mutableStateMapOf<String, FoodOption>()
 
     val userProfile: StateFlow<UserProfile?> = repository.userProfile
         .stateIn(
