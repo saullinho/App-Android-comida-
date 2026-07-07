@@ -2,18 +2,19 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Light Theme Colors (Clean Minimalism)
-val MintPrimaryLight = Color(0xFF386B3B)       // Organic Medium Green #386B3B
-val MintSecondaryLight = Color(0xFF3F493F)     // Charcoal Green #3F493F
-val MintTertiaryLight = Color(0xFFDDE5D9)      // Soft Sage Container #DDE5D9
-val MintBackgroundLight = Color(0xFFF7F9F2)    // #F7F9F2
-val MintSurfaceLight = Color(0xFFFCFDF6)       // #FCFDF6
-val MintTextDark = Color(0xFF1A1C19)           // #1A1C19
+// Light Theme Colors (Minimalist Dusty Rose & Warm Blush)
+val MintPrimaryLight = Color(0xFF9C425E)       // Elegant Dusty Rose
+val MintSecondaryLight = Color(0xFF79555F)     // Muted Warm Taupe Rose
+val MintTertiaryLight = Color(0xFFFFD9E1)      // Soft Warm Blush Pink Container
+val MintBackgroundLight = Color(0xFFFFF8F7)    // Clean warm pink-tinted white background
+val MintSurfaceLight = Color(0xFFFFFFFF)       // Pure white surface
+val MintTextDark = Color(0xFF22191B)           // Dark Espresso-Plum Text
 
-// Dark Theme Colors (Clean Minimalism Dark)
-val MintPrimaryDark = Color(0xFF9CD49E)        // Soft Sage Green
-val MintSecondaryDark = Color(0xFFA2B0A1)      // Muted Sage
-val MintTertiaryDark = Color(0xFF3F493F)       // Charcoal Green Dark
-val MintBackgroundDark = Color(0xFF121411)     // Very dark background
-val MintSurfaceDark = Color(0xFF1A1C19)        // Sleek dark surface
-val MintTextLight = Color(0xFFE2E4DE)          // Off-white light gray-green
+// Dark Theme Colors (Deep Velvet Plum Theme)
+val MintPrimaryDark = Color(0xFFFFB1C5)        // Bright Pastel Rose Gold
+val MintSecondaryDark = Color(0xFFE9B9C4)      // Soft Matte Rose Silver
+val MintTertiaryDark = Color(0xFF7D2B46)       // Deep Berry Plum Container
+val MintBackgroundDark = Color(0xFF1E1416)     // Deep rich cocoa-plum background
+val MintSurfaceDark = Color(0xFF251A1C)        // Warm velvet plum surface
+val MintTextLight = Color(0xFFFAECEF)          // Light warm cream text
+

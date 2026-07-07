@@ -21,8 +21,8 @@ private val DarkColorScheme = darkColorScheme(
     onSecondary = MintBackgroundDark,
     onBackground = MintTextLight,
     onSurface = MintTextLight,
-    outlineVariant = Color(0xFF3F493F),
-    surfaceVariant = Color(0xFF1E211D)
+    outlineVariant = Color(0xFF4C363A),
+    surfaceVariant = Color(0xFF382327)
 )
 
 private val LightColorScheme = lightColorScheme(
@@ -35,8 +35,8 @@ private val LightColorScheme = lightColorScheme(
     onSecondary = MintSurfaceLight,
     onBackground = MintTextDark,
     onSurface = MintTextDark,
-    outlineVariant = Color(0xFFC2C9BD),
-    surfaceVariant = Color(0xFFDDE5D9)
+    outlineVariant = Color(0xFFF2D9DE),
+    surfaceVariant = Color(0xFFFCE8EB)
 )
 
 @Composable

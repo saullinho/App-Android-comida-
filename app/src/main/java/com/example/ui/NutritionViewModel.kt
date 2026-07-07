@@ -60,12 +60,22 @@ class NutritionViewModel(private val repository: NutritionRepository) : ViewMode
         return SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
     }
 
+    private var mealChecksJob: kotlinx.coroutines.Job? = null
+
     private fun observeMealChecks() {
         viewModelScope.launch {
             _todayDate.collect { date ->
-                repository.getMealChecksFlow(date).collect { checks ->
-                    val checkMap = checks.associate { it.mealId to it.isChecked }
-                    _mealChecks.value = checkMap
+                repository.maintenanceDailyChecks(date)
+                
+                mealChecksJob?.cancel()
+                mealChecksJob = viewModelScope.launch {
+                    repository.getMealChecksFlow(date).collect { checks ->
+                        val checkMap = checks.associate { 
+                            val cleanKey = it.mealId.removePrefix("${date}_")
+                            cleanKey to it.isChecked 
+                        }
+                        _mealChecks.value = checkMap
+                    }
                 }
             }
         }

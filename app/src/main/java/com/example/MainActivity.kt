@@ -101,6 +101,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -279,7 +280,7 @@ fun MainScreen(viewModel: NutritionViewModel) {
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "SV",
+                                text = "PP",
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.secondary,
                                 fontSize = 14.sp
@@ -358,9 +359,22 @@ fun DiarioTab(
     todayStr: String
 ) {
     var showPlateDialog by remember { mutableStateOf(false) }
+    var hideCompleted by remember { mutableStateOf(true) }
 
     // Dynamic track of selected substitutions for meal food items
     val substitutedFoods = viewModel.substitutedFoods
+
+    val activeMealId = remember(mealChecks) {
+        DietPlanData.meals.firstOrNull { mealChecks[it.id] != true }?.id
+    }
+
+    val displayedMeals = remember(mealChecks, hideCompleted) {
+        if (hideCompleted) {
+            DietPlanData.meals.filter { mealChecks[it.id] != true }
+        } else {
+            DietPlanData.meals
+        }
+    }
 
     // Format Date beautifully: "Segunda, 6 de Julho"
     val formattedDate = remember(todayStr) {
@@ -605,10 +619,115 @@ fun DiarioTab(
             }
         }
 
-        items(DietPlanData.meals) { meal ->
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { hideCompleted = !hideCompleted }
+                    .padding(vertical = 4.dp, horizontal = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = "Foco do Dia",
+                        tint = if (hideCompleted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column {
+                        Text(
+                            text = "Modo Foco da Dieta",
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (hideCompleted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Mostrar apenas a refeição atual do dia",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                        )
+                    }
+                }
+                Switch(
+                    checked = hideCompleted,
+                    onCheckedChange = { hideCompleted = it }
+                )
+            }
+        }
+
+        if (displayedMeals.isEmpty()) {
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 16.dp),
+                    shape = RoundedCornerShape(32.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = "Concluído",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(36.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = "Excelente trabalho! 🎉",
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Você concluiu todas as refeições planejadas para o dia de hoje. Continue focado em seus objetivos!",
+                            textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Button(
+                            onClick = { hideCompleted = false },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary
+                            )
+                        ) {
+                            Text("Revisar Refeições")
+                        }
+                    }
+                }
+            }
+        }
+
+        items(displayedMeals) { meal ->
+            val isChecked = mealChecks[meal.id] == true
+            val isActive = meal.id == activeMealId
+            val isEnabled = isChecked || isActive
+
             MealCard(
                 meal = meal,
-                isChecked = mealChecks[meal.id] == true,
+                isChecked = isChecked,
+                enabled = isEnabled,
                 onCheckedChange = { viewModel.toggleMealCheck(meal.id, it) },
                 substitutedFoods = substitutedFoods
             )
@@ -663,6 +782,7 @@ fun DiarioTab(
 fun MealCard(
     meal: MealSection,
     isChecked: Boolean,
+    enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
     substitutedFoods: MutableMap<String, FoodOption>
 ) {
@@ -672,7 +792,8 @@ fun MealCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("meal_card_${meal.id}"),
+            .testTag("meal_card_${meal.id}")
+            .alpha(if (enabled) 1f else 0.55f),
         shape = RoundedCornerShape(32.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (isChecked) {
@@ -696,6 +817,7 @@ fun MealCard(
                     Checkbox(
                         checked = isChecked,
                         onCheckedChange = onCheckedChange,
+                        enabled = enabled,
                         modifier = Modifier
                             .size(28.dp)
                             .testTag("meal_checkbox_${meal.id}"),
@@ -713,7 +835,7 @@ fun MealCard(
                             color = if (isChecked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = meal.time,
+                            text = if (!enabled && !isChecked) "${meal.time} • Bloqueada" else meal.time,
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                         )
@@ -779,6 +901,7 @@ fun MealCard(
                     if (hasReplacements) {
                         TextButton(
                             onClick = { foodToSubstitute = mainFood.name },
+                            enabled = enabled,
                             colors = ButtonDefaults.textButtonColors(
                                 contentColor = MaterialTheme.colorScheme.secondary
                             )
