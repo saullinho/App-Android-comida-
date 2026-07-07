@@ -1,0 +1,6 @@
+{
+  "name": "Plano Alimentar",
+  "description": "Aplicativo completo de plano alimentar personalizado, com cardápio detalhado, orientações nutricionais e calculadora de macros com sugestão automática de ajustes com base no peso semanal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
